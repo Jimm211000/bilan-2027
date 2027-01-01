@@ -29,16 +29,19 @@ main{max-width:520px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top))
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}nav button{flex:1;border:0}nav button.on{background:var(--soft);color:var(--acc);font-weight:600}
 form{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}form input,form select{padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
 .months{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.months div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;font-size:13px}
+.date{position:relative;font-weight:700;text-align:center}.date input{position:absolute;inset:0;width:100%;opacity:0}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}.sum ul{margin:6px 0 0;padding-left:20px}.go{width:100%;margin-top:6px;background:var(--acc);color:var(--bg);font-weight:700;border:0;padding:12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{display:grid;gap:6px;justify-items:center;align-content:center;padding:14px 8px;min-height:104px;border-radius:16px}.tiles.now .tile{border-color:var(--acc)}.tile .ico{font-size:32px}.tile.done{background:var(--soft);border-color:var(--streak)}.tile.done .ico{color:var(--streak)}
 </style>
 <main>
 <div class="top"><div><h1>Bilan 2027</h1><div class="mut" id="sync">Chargement…</div></div></div>
 <div id="view"></div>
 </main>
-<nav><button data-v="today" class="on">Aujourd'hui</button><button data-v="year">Année</button><button data-v="edit">Modifier</button></nav>
+<nav><button data-v="home" class="on">Résumé</button><button data-v="today">À faire</button><button data-v="year">Année</button><button data-v="edit">Modifier</button></nav>
 <script>
 const FREQ={d:"Chaque jour",w:"Chaque semaine","3w":"Toutes les 3 semaines","2m":"Tous les 2 mois","3m":"Tous les 3 mois","6m":"Tous les 6 mois",y:"Chaque année"};
 const SHORT={d:"Jour",w:"Semaine","3w":"3 semaines","2m":"2 mois","3m":"3 mois","6m":"6 mois",y:"Année"};
-const DEF=[["am","Skincare du matin","d"],["pm","Skincare du soir","d"],["dou","Douche","d"],["lire","Lire","d"],["eau","Boire 1 à 2 L d'eau","d"],["sport","Sport","d","","2 jours de repos possibles par semaine"],["dodo","Sommeil","d","","Au lit 22h–22h30, debout 6h–6h30"],
+const DEF=[["am","Skincare du matin","d"],["dou","Douche","d"],["lire","Lire","d"],["eau","Boire 1 à 2 L d'eau","d"],["sport","Sport","d","","2 jours de repos possibles par semaine"],["dodo","Sommeil","d","","Au lit 22h–22h30, debout 6h–6h30"],["pm","Skincare du soir","d"],
 ["liste","Préparer la liste de courses","w","6"],["courses","Faire les courses","w","6"],["draps","Changer et laver les draps","w","0"],["serv","Changer les serviettes","w","0"],["masque","Masque et gommage","w","0"],["repas","Préparer les repas de la semaine","w","0"],["menage","Ménage de la chambre","w","0"],
 ["coif","Fixer un rendez-vous chez le coiffeur","3w"],["brosse","Changer la brosse à dents","2m"],["poids","Bilan poids et mesures","3m"],["obj","Point sur les objectifs","3m"],
 ["tri","Trier les vêtements","6m","","Garder, jeter, racheter"],["dent","Détartrage chez le dentiste","6m"],["parf","Acheter un parfum qui me plaît","6m"],["vision","Vision board","y","","Objectifs professionnels, personnels et financiers"]]
@@ -51,7 +54,7 @@ const today=()=>{const n=new Date(), t=new Date(n.getFullYear(),n.getMonth(),n.g
 const days=d=>Math.round((d-ANCHOR)/864e5), monday=d=>add(d,-((d.getDay()+6)%7));
 function key(f,d){const y=d.getFullYear(),m=d.getMonth();
  return f==="d"?iso(d):f==="w"?"W"+iso(monday(d)):f==="3w"?"T"+Math.floor(days(d)/21):f==="2m"?y+"B"+Math.floor(m/2):f==="3m"?y+"Q"+Math.floor(m/3):f==="6m"?y+"S"+Math.floor(m/6):"Y"+y}
-let custom={}, log={}, sel=today(), view="today", col=null, editing=null, last=iso(today());
+let custom={}, log={}, sel=today(), view="home", col=null, editing=null, last=iso(today());
 const tasks=()=>{const all={};DEF.forEach(t=>all[t.id]=t);Object.assign(all,custom);return Object.values(all).filter(t=>!t.deleted).sort((a,b)=>a.order-b.order)};
 const val=(t,d)=>log[t.id+"|"+key(t.freq,d)];
 const rests=d=>{let n=0;for(let i=0;i<7;i++)if(log["sport|"+iso(add(monday(d),i))]==="r")n++;return n};
@@ -71,9 +74,9 @@ function row(t){const v=val(t,sel), r=el("div","row"+(v?" done":""));
  const c=btn(v==="r"?"R":v?"✓":"",()=>toggle(t,true),"chk");c.setAttribute("aria-label",t.name);
  if(v==="r")c.onclick=()=>toggle(t,"r");
  const tx=el("div","tx");tx.append(el("div","nm",t.name));
- const note=[t.note,t.freq==="w"&&t.day!==""?(t.day==="6"?"Le samedi":t.day==="0"?"Le dimanche":""):""].filter(Boolean).join(" · ");
+ const note=[t.id==="liste"?"Une fois cochée, valable toute la semaine":t.note,t.freq==="w"&&t.day!==""&&t.id!=="liste"?(t.day==="6"?"Le samedi":t.day==="0"?"Le dimanche":""):""].filter(Boolean).join(" · ");
  if(note)tx.append(el("div","mut",note));r.append(c,tx);
- if(t.id==="sport"&&!v&&rests(sel)<2)r.append(btn("Repos",()=>toggle(t,"r")));
+ if(t.id==="sport"&&!v&&rests(sel)<2)r.append(btn("Jour de repos",()=>toggle(t,"r")));
  return r}
 function yearStats(from,to){let done=0,total=0;const end=to>today()?today():to;
  for(const t of tasks()){const seen=new Set();for(let d=from;d<=end;d=add(d,1)){const k=key(t.freq,d);if(seen.has(k))continue;seen.add(k);total++;if(log[t.id+"|"+k])done++}}
@@ -81,18 +84,38 @@ function yearStats(from,to){let done=0,total=0;const end=to>today()?today():to;
 function streak(){const daily=tasks().filter(t=>t.freq==="d");if(!daily.length)return 0;const full=d=>daily.every(t=>val(t,d));
  let d=today(),n=0;if(!full(d))d=add(d,-1);while(d>=START&&full(d)){n++;d=add(d,-1)}return n}
 
-function renderToday(v){
+function dateBar(v){
  const nav=el("div","top");nav.style.marginTop="12px";
- const p=btn("‹",()=>{sel=add(sel,-1);render()}), n=btn("›",()=>{sel=add(sel,1);render()});p.disabled=sel<=START;n.disabled=sel>=today();p.setAttribute("aria-label","Jour précédent");n.setAttribute("aria-label","Jour suivant");
- nav.append(p,el("b",null,sel.toLocaleDateString("fr-CH",{weekday:"long",day:"numeric",month:"long"})),n);v.append(nav);
- const all=tasks(), daily=all.filter(t=>t.freq==="d"), dn=daily.filter(t=>val(t,sel)).length;
+ const p=btn("‹",()=>{sel=add(sel,-1);render()}), n=btn("›",()=>{sel=add(sel,1);render()});p.disabled=sel<=START;n.disabled=sel>=END;p.setAttribute("aria-label","Jour précédent");n.setAttribute("aria-label","Jour suivant");
+ const lab=el("label","date",sel.toLocaleDateString("fr-CH",{weekday:"long",day:"numeric",month:"long"})), inp=el("input");
+ inp.type="date";inp.min="2027-01-01";inp.max="2027-12-31";inp.value=iso(sel);inp.setAttribute("aria-label","Choisir une date");
+ inp.onchange=()=>{if(inp.value){const [y,m,d]=inp.value.split("-").map(Number);sel=new Date(y,m-1,d,12);inp.blur();render()}};
+ lab.append(inp);nav.append(p,lab,n);v.append(nav);
+}
+const dailyList=all=>{const d=all.filter(t=>t.freq==="d"), l=all.find(t=>t.id==="liste");if(l){const i=d.findIndex(t=>t.id==="pm");d.splice(i<0?d.length:i,0,l)}return d};
+const groups=all=>[["Chaque jour",dailyList(all)],["Dimanche",all.filter(t=>t.freq==="w"&&t.day==="0"&&t.id!=="liste")],["Cette semaine",all.filter(t=>t.freq==="w"&&t.day!=="0"&&t.id!=="liste")],...Object.keys(FREQ).filter(f=>f!=="d"&&f!=="w").map(f=>[FREQ[f],all.filter(t=>t.freq===f)])].filter(g=>g[1].length);
+function renderHome(v){
+ dateBar(v);const all=tasks(), daily=all.filter(t=>t.freq==="d"), dn=daily.filter(t=>val(t,sel)).length;
  const st=el("div","stats");[[daily.length?Math.round(100*dn/daily.length)+"%":"–","du jour"],[streak(),"jours de suite"],[yearStats(START,END)+"%","de 2027 à ce jour"]].forEach(([a,b])=>{const s=el("div",b==="jours de suite"?"stat streak":"stat");s.append(el("b",null,a),el("span","mut",b));st.append(s)});v.append(st);
  const rg=el("div","rings");for(const f in FREQ){const l=all.filter(t=>t.freq===f);if(!l.length)continue;const k=l.filter(t=>val(t,sel)).length,pc=Math.round(100*k/l.length),c=el("div","ring"),o=el("div");o.style.background=`conic-gradient(var(--acc) ${pc}%, var(--line) 0)`;o.append(el("b",null,k+"/"+l.length));c.append(o,el("span",null,SHORT[f]));rg.append(c)}v.append(rg);
- for(const f in FREQ){const list=all.filter(t=>t.freq===f);if(!list.length)continue;const done=list.filter(t=>val(t,sel)).length;
-  const h=el("h2");h.append(el("span",null,FREQ[f]),el("span","mut",done===list.length?"Tout est fait":"Reste "+(list.length-done)));
+ v.append(el("h2",null,"À faire"));let any=false;
+ for(const [title,list] of groups(all)){const left=list.filter(t=>!val(t,sel));if(!left.length)continue;any=true;
+  const c=el("div","sum"),ul=el("ul");left.forEach(t=>ul.append(el("li",null,t.name)));c.append(el("b",null,title),ul);v.append(c)}
+ if(!any)v.append(el("div","sum","Tout est fait."));
+ const go=btn("Cocher mes tâches",null,"go");
+ go.onclick=()=>{view="today";document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));render();scrollTo(0,0)};v.append(go);
+}
+const ICONS={draps:"🛏️",serv:"🧺",masque:"🧖",repas:"🍱",menage:"🧹"};
+function tile(t){const v=val(t,sel),b=btn("",()=>toggle(t,true),"tile"+(v?" done":""));b.setAttribute("aria-pressed",!!v);
+ b.append(el("span","ico",v?"✓":ICONS[t.id]||"⭐"),el("span",null,t.name));return b}
+function renderToday(v){
+ dateBar(v);
+ for(const [title,list] of groups(tasks())){const done=list.filter(t=>val(t,sel)).length;
+  const h=el("h2");h.append(el("span",null,title),el("span","mut",done===list.length?"Tout est fait":""));
   const bar=el("div","bar"),i=el("i");i.style.width=100*done/list.length+"%";bar.append(i);v.append(h,bar);
-  list.sort((a,b)=>!!val(a,sel)-!!val(b,sel)).forEach(t=>v.append(row(t)));
-  if(f==="d")v.append(el("div","mut","Brossage des dents matin et soir : automatique, rien à cocher."))}
+  if(title==="Dimanche"){const g=el("div","tiles"+(sel.getDay()===0?" now":""));list.forEach(t=>g.append(tile(t)));v.append(g)}
+  else list.forEach(t=>v.append(row(t)));
+  if(title==="Chaque jour")v.append(el("div","mut","Brossage des dents matin et soir : automatique, rien à cocher."))}
 }
 function renderYear(v){
  v.append(el("h2",null,"Réussite par mois"));const g=el("div","months");
@@ -123,7 +146,7 @@ function renderEdit(v){
   r.append(tx,btn("Modifier",()=>{editing=x.id;render();scrollTo(0,0)}),del);v.append(r)}
 }
 function put(t){custom[t.id]=t;editing=null;save("task-"+t.id,{...t,deleted:!!t.deleted,kind:"task"});render()}
-function render(){const v=$("#view");if(view==="edit"&&v.contains(document.activeElement)&&document.activeElement.matches("input,select"))return;v.textContent="";({today:renderToday,year:renderYear,edit:renderEdit})[view](v)}
+function render(){const v=$("#view");if(view==="edit"&&v.contains(document.activeElement)&&document.activeElement.matches("input,select"))return;v.textContent="";({home:renderHome,today:renderToday,year:renderYear,edit:renderEdit})[view](v)}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{view=b.dataset.v;editing=null;sel=today();document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));document.activeElement.blur();render();scrollTo(0,0)});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&iso(today())!==last){last=iso(today());sel=today();render()}});
 
