@@ -33,18 +33,21 @@ form{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);bo
 .sum{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}.sum ul{margin:6px 0 0;padding-left:20px}.go{width:100%;margin-top:6px;background:var(--acc);color:var(--bg);font-weight:700;border:0;padding:12px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{display:grid;gap:6px;justify-items:center;align-content:center;padding:14px 8px;min-height:104px;border-radius:16px}.tiles.now .tile{border-color:var(--acc)}.tile .ico{font-size:32px}.tile.done{background:var(--soft);border-color:var(--streak)}.tile.done .ico{color:var(--streak)}
 .row{flex-wrap:wrap}.side{display:grid;gap:6px;justify-items:end}.mini{font-size:12px;padding:5px 8px;color:var(--mut)}.row.skip{opacity:.75}.why{width:100%;display:grid;grid-template-columns:1fr auto auto;gap:6px;padding:8px}.why input{grid-column:1/-1}.why .mut{grid-column:1/-1}.due{color:var(--streak)}.late{color:#ff8f7a}.cell{display:grid;gap:6px;align-content:start}.tile.skip{opacity:.7}
+nav button{font-size:13px;padding:8px 2px}.why button{font-size:13px}.why{grid-template-columns:1fr 1fr!important}.why .mini,.why .mut{grid-column:1/-1}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9;display:grid;place-items:center;padding:14px;overflow:auto}.overlay form{width:100%;max-width:380px}.overlay label{display:grid;gap:3px;font-size:13px;color:var(--mut)}.overlay input{color:var(--ink);font-size:16px}
+svg{display:block;width:100%;margin-top:6px}svg text{font-size:10px;fill:var(--mut)}svg .grid{stroke:var(--line)}svg .line{fill:none;stroke:var(--acc);stroke-width:2}svg .dot{fill:var(--acc);stroke:var(--card);stroke-width:2}
 </style>
 <main>
 <div class="top"><div><h1>Bilan 2027</h1><div class="mut" id="sync">Chargement…</div></div></div>
 <div id="view"></div>
 </main>
-<nav><button data-v="home" class="on">Résumé</button><button data-v="today">À faire</button><button data-v="year">Année</button><button data-v="edit">Modifier</button></nav>
+<nav><button data-v="home" class="on">Résumé</button><button data-v="today">À faire</button><button data-v="mes">Mesures</button><button data-v="year">Année</button><button data-v="edit">Modifier</button></nav>
 <script>
-const FREQ={d:"Chaque jour",w:"Chaque semaine","3w":"Toutes les 3 semaines","2m":"Tous les 2 mois","3m":"Tous les 3 mois","6m":"Tous les 6 mois",y:"Chaque année"};
-const SHORT={d:"Jour",w:"Semaine","3w":"3 semaines","2m":"2 mois","3m":"3 mois","6m":"6 mois",y:"Année"};
+const FREQ={d:"Chaque jour",w:"Chaque semaine","3w":"Toutes les 3 semaines",m:"Chaque mois","2m":"Tous les 2 mois","3m":"Tous les 3 mois","6m":"Tous les 6 mois",y:"Chaque année"};
+const SHORT={d:"Jour",w:"Semaine","3w":"3 semaines",m:"Mois","2m":"2 mois","3m":"3 mois","6m":"6 mois",y:"Année"};
 const DEF=[["am","Skincare du matin","d"],["dou","Douche","d"],["lire","Lire","d"],["eau","Boire 1 à 2 L d'eau","d"],["sport","Sport","d","","2 jours de repos possibles par semaine"],["dodo","Sommeil","d","","Au lit 22h–22h30, debout 6h–6h30"],["pm","Skincare du soir","d"],
 ["liste","Préparer la liste de courses","w","6"],["courses","Faire les courses","w","6"],["draps","Changer et laver les draps","w","0"],["serv","Changer les serviettes","w","0"],["masque","Masque et gommage","w","0"],["repas","Préparer les repas de la semaine","w","0"],["menage","Ménage de la chambre","w","0"],
-["coif","Fixer un rendez-vous chez le coiffeur","3w"],["brosse","Changer la brosse à dents","2m"],["poids","Bilan poids et mesures","3m"],["obj","Point sur les objectifs","3m"],
+["coif","Fixer un rendez-vous chez le coiffeur","3w"],["brosse","Changer la brosse à dents","2m"],["poids","Bilan poids et mesures","m","","Le dernier jour du mois"],["obj","Point sur les objectifs","3m"],
 ["tri","Trier les vêtements","6m","","Garder, jeter, racheter"],["dent","Détartrage chez le dentiste","6m"],["parf","Acheter un parfum qui me plaît","6m"],["vision","Vision board","y","","Objectifs professionnels, personnels et financiers"]]
 .map(([id,name,freq,day,note],i)=>({id,name,freq,day:day||"",note:note||"",order:i}));
 const $=s=>document.querySelector(s);
@@ -54,24 +57,32 @@ const START=new Date(2027,0,1,12), END=new Date(2027,11,31,12), ANCHOR=new Date(
 const today=()=>{const n=new Date(), t=new Date(n.getFullYear(),n.getMonth(),n.getDate(),12);return t<START?START:t>END?END:t};
 const days=d=>Math.round((d-ANCHOR)/864e5), monday=d=>add(d,-((d.getDay()+6)%7));
 function key(f,d){const y=d.getFullYear(),m=d.getMonth();
- return f==="d"?iso(d):f==="w"?"W"+iso(monday(d)):f==="3w"?"T"+Math.floor(days(d)/21):f==="2m"?y+"B"+Math.floor(m/2):f==="3m"?y+"Q"+Math.floor(m/3):f==="6m"?y+"S"+Math.floor(m/6):"Y"+y}
+ return f==="d"?iso(d):f==="w"?"W"+iso(monday(d)):f==="3w"?"T"+Math.floor(days(d)/21):f==="m"?y+"M"+m:f==="2m"?y+"B"+Math.floor(m/2):f==="3m"?y+"Q"+Math.floor(m/3):f==="6m"?y+"S"+Math.floor(m/6):"Y"+y}
 let custom={}, log={}, sel=today(), view="home", col=null, editing=null, last=iso(today());
 const tasks=()=>{const all={};DEF.forEach(t=>all[t.id]=t);Object.assign(all,custom);return Object.values(all).filter(t=>!t.deleted).sort((a,b)=>a.order-b.order)};
 const GAP={"3w":[0,21],"2m":[2,0],"3m":[3,0],"6m":[6,0],y:[12,0]};
 const parse=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d,12)};
 function nextDue(f,d){const [m,n]=GAP[f];if(n)return add(d,n);const t=new Date(d.getFullYear(),d.getMonth()+m,1,12);t.setDate(Math.min(d.getDate(),new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));return t}
 const isSkip=v=>!!v&&typeof v==="object";
-function status(t,d){
+const army=d=>{const k=iso(d);return k==="2027-01-13"||k==="2027-01-14"||(k>="2027-01-18"&&k<="2027-02-05")};
+function baseStatus(t,d){
+ if(t.id==="poids"){const m=iso(d).slice(0,7),done=mesures().some(x=>x.date.startsWith(m)),k=t.id+"|"+key("m",d),v=log[k];
+  return {k,v,done,skip:!done&&isSkip(v),why:isSkip(v)?v.x:"",due:lastDay(d),left:Math.round((lastDay(d)-d)/864e5)}}
+
  if(!GAP[t.freq]){const k=t.id+"|"+key(t.freq,d),v=log[k];return {k,v,done:v===true||v==="r",skip:isSkip(v),why:isSkip(v)?v.x:""}}
  const pre=t.id+"|D";let last="";for(const k in log)if(log[k]&&k.startsWith(pre)){const day=k.slice(pre.length);if(day<=iso(d)&&day>last)last=day}
  if(!last)return {k:pre+iso(d),done:false,skip:false};
  const v=log[pre+last], skip=isSkip(v), due=skip?add(parse(last),7):nextDue(t.freq,parse(last)), left=Math.round((due-d)/864e5), active=left>0;
  return {k:active?pre+last:pre+iso(d),v:active?v:false,done:active&&!skip,skip:active&&skip,why:active&&skip?v.x:"",due,left}
 }
+function status(t,d){const s=baseStatus(t,d);
+ if(army(d)&&!s.done)return {...s,k:GAP[t.freq]?t.id+"|D"+iso(d):s.k,v:false,done:false,skip:true,army:true,why:"Armée"};return s}
 const val=(t,d)=>status(t,d).done, closed=(t,d)=>{const s=status(t,d);return s.done||s.skip};
 const fmt=d=>d.toLocaleDateString("fr-CH",{day:"numeric",month:"long",year:d.getFullYear()===2027?undefined:"numeric"});
 const jours=n=>n+(n>1?" jours":" jour");
-function dueText(t){if(!GAP[t.freq])return "";const s=status(t,sel);if(!s.due)return "Pas encore fait";
+function dueText(t){const s=status(t,sel);
+ if(t.id==="poids")return s.done?"Noté pour ce mois":s.left>0?"À noter le "+fmt(s.due)+" (dans "+jours(s.left)+")":"À noter aujourd'hui";
+ if(!GAP[t.freq])return "";if(!s.due)return "Pas encore fait";
  return s.left>0?"Échéance dans "+jours(s.left)+" ("+fmt(s.due)+")":s.left===0?"Échéance aujourd'hui":"En retard de "+jours(-s.left)}
 const rests=d=>{let n=0;for(let i=0;i<7;i++)if(log["sport|"+iso(add(monday(d),i))]==="r")n++;return n};
 const count=(list,d)=>{const l=list.filter(t=>!status(t,d).skip);return [l.filter(t=>val(t,d)).length,l.length]};
@@ -84,7 +95,9 @@ function save(docId,patch){
  .catch(()=>{$("#sync").textContent="Non enregistré en ligne, réessaie plus tard"});
 }
 function put1(t,k,v){log[k]=v;save("log-"+t.id,{[k]:v});render()}
-function toggle(t,v){const s=status(t,sel);put1(t,s.k,s.v===v||s.skip?false:v)}
+function toggle(t,v){const s=status(t,sel);
+ if(t.id==="poids"){const m=iso(sel).slice(0,7),old=mesures().filter(x=>x.date.startsWith(m)).pop();return openMesure(old?parse(old.date):sel)}
+ put1(t,s.k,s.army?v:s.v===v||s.skip?false:v)}
 let skipping=null;
 // Anciennes coches par période : converties en coches datées
 function migrate(){let n=0;for(const t of tasks())if(GAP[t.freq])for(const k in log){const [id,p]=k.split("|");if(id===t.id&&p[0]!=="D"&&log[k]===true){log[id+"|D2027-01-01"]=true;delete log[k];n++}}
@@ -92,18 +105,19 @@ function migrate(){let n=0;for(const t of tasks())if(GAP[t.freq])for(const k in 
 
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function btn(text,fn,cls){const b=el("button",cls,text);b.type="button";b.onclick=fn;return b}
-function skipButton(t,s){return s.skip?btn("Annuler",()=>put1(t,s.k,false),"mini"):btn("Non valable",()=>{skipping=t.id;render();const i=$(".why input");if(i)i.focus()},"mini")}
-function whyForm(t){const f=el("form","why"),i=el("input");i.placeholder="Raison (ex. magasin fermé)";i.setAttribute("aria-label","Raison");i.maxLength=120;
- f.append(i,el("button",null,"Valider"),btn("Annuler",()=>{skipping=null;render()}));
- if(GAP[t.freq])f.append(el("div","mut","L'échéance sera reportée d'une semaine."));
- f.onsubmit=e=>{e.preventDefault();const s=status(t,sel);skipping=null;i.blur();put1(t,s.k,{x:i.value.trim()})};return f}
+function skipButton(t,s){if(s.army)return el("span","mut","Armée");return s.skip?btn("Annuler",()=>put1(t,s.k,false),"mini"):btn("Non valable",()=>{skipping=t.id;render();},"mini")}
+const REASONS=["Pas encore mis en place","Pas eu le temps","Oublié","Vacances"];
+function whyForm(t){const f=el("div","why");
+ for(const why of REASONS)f.append(btn(why,()=>{const s=status(t,sel);skipping=null;put1(t,s.k,{x:why})}));
+ f.append(btn("Annuler",()=>{skipping=null;render()},"mini"));
+ if(GAP[t.freq])f.append(el("div","mut","L'échéance sera reportée d'une semaine."));return f}
 const skipText=s=>"Non valable"+(s.why?" : "+s.why:"");
 function row(t){const s=status(t,sel), r=el("div","row"+(s.done?" done":s.skip?" skip":""));
  const c=btn(s.v==="r"?"R":s.done?"✓":s.skip?"–":"",()=>toggle(t,s.v==="r"?"r":true),"chk");c.setAttribute("aria-label",t.name);
  const tx=el("div","tx");tx.append(el("div","nm",t.name));
  const note=[t.id==="liste"?"Une fois cochée, valable toute la semaine":t.note,t.freq==="w"&&t.day!==""&&t.id!=="liste"?(t.day==="6"?"Le samedi":t.day==="0"?"Le dimanche":""):""].filter(Boolean).join(" · ");
  if(note)tx.append(el("div","mut",note));
- if(GAP[t.freq])tx.append(el("div",s.left<0?"mut late":"mut due",dueText(t)));
+ if(GAP[t.freq]||t.id==="poids")tx.append(el("div",s.left<0?"mut late":"mut due",dueText(t)));
  if(s.skip)tx.append(el("div","mut",skipText(s)));
  r.append(c,tx);
  const side=el("div","side");
@@ -113,10 +127,10 @@ function row(t){const s=status(t,sel), r=el("div","row"+(s.done?" done":s.skip?"
  return r}
 function yearStats(from,to){let done=0,total=0;const end=to>today()?today():to;
  for(const t of tasks()){if(GAP[t.freq]){const s=status(t,end);if(!s.skip){total++;if(s.done)done++}continue}
-  const seen=new Set();for(let d=from;d<=end;d=add(d,1)){const k=key(t.freq,d);if(seen.has(k))continue;seen.add(k);const s=status(t,d);if(s.skip)continue;total++;if(s.done)done++}}
+  const seen=new Map();for(let d=from;d<=end;d=add(d,1))seen.set(key(t.freq,d),d);for(const d of seen.values()){const s=status(t,d);if(s.skip)continue;total++;if(s.done)done++}}
  return total?Math.round(100*done/total):0}
 function streak(){const daily=tasks().filter(t=>t.freq==="d");if(!daily.length)return 0;const full=d=>daily.every(t=>closed(t,d))&&daily.some(t=>val(t,d));
- let d=today(),n=0;if(!full(d))d=add(d,-1);while(d>=START&&full(d)){n++;d=add(d,-1)}return n}
+ let d=today(),n=0;if(!full(d))d=add(d,-1);while(d>=START&&(full(d)||army(d))){if(full(d))n++;d=add(d,-1)}return n}
 
 function dateBar(v){
  const nav=el("div","top");nav.style.marginTop="12px";
@@ -129,16 +143,16 @@ function dateBar(v){
 const dailyList=all=>{const d=all.filter(t=>t.freq==="d"), l=all.find(t=>t.id==="liste");if(l){const i=d.findIndex(t=>t.id==="pm");d.splice(i<0?d.length:i,0,l)}return d};
 const groups=all=>[["Chaque jour",dailyList(all)],["Dimanche",all.filter(t=>t.freq==="w"&&t.day==="0"&&t.id!=="liste")],["Cette semaine",all.filter(t=>t.freq==="w"&&t.day!=="0"&&t.id!=="liste")],...Object.keys(FREQ).filter(f=>f!=="d"&&f!=="w").map(f=>[FREQ[f],all.filter(t=>t.freq===f)])].filter(g=>g[1].length);
 function renderHome(v){
- dateBar(v);const all=tasks(), [dn,dt]=count(all.filter(t=>t.freq==="d"),sel);
+ dateBar(v);if(army(sel))v.append(el("div","sum","Armée : tout est noté non valable."));const all=tasks(), [dn,dt]=count(all.filter(t=>t.freq==="d"),sel);
  const st=el("div","stats");[[dt?Math.round(100*dn/dt)+"%":"–","du jour"],[streak(),"jours de suite"],[yearStats(START,END)+"%","de 2027 à ce jour"]].forEach(([a,b])=>{const s=el("div",b==="jours de suite"?"stat streak":"stat");s.append(el("b",null,a),el("span","mut",b));st.append(s)});v.append(st);
  const rg=el("div","rings");for(const f in FREQ){const l=all.filter(t=>t.freq===f);if(!l.length)continue;const [k,n]=count(l,sel),pc=n?Math.round(100*k/n):100,c=el("div","ring"),o=el("div");o.style.background=`conic-gradient(var(--acc) ${pc}%, var(--line) 0)`;o.append(el("b",null,k+"/"+n));c.append(o,el("span",null,SHORT[f]));rg.append(c)}v.append(rg);
  v.append(el("h2",null,"À faire"));let any=false;
  for(const [title,list] of groups(all)){const left=list.filter(t=>!closed(t,sel));if(!left.length)continue;any=true;
   const c=el("div","sum"),ul=el("ul");left.forEach(t=>ul.append(el("li",null,t.name)));c.append(el("b",null,title),ul);v.append(c)}
  if(!any)v.append(el("div","sum","Tout est fait."));
- const dated=all.filter(t=>GAP[t.freq]&&status(t,sel).due).sort((a,b)=>status(a,sel).left-status(b,sel).left);
+ const dated=all.filter(t=>(GAP[t.freq]||t.id==="poids")&&status(t,sel).due&&!closed(t,sel)||GAP[t.freq]&&status(t,sel).done).sort((a,b)=>status(a,sel).left-status(b,sel).left);
  if(dated.length){v.append(el("h2",null,"Prochaines échéances"));dated.forEach(t=>{const c=el("div","sum");c.append(el("b",null,t.name),el("div",status(t,sel).left<0?"mut late":"mut due",dueText(t)));v.append(c)})}
- const off=all.filter(t=>status(t,sel).skip);
+ const off=army(sel)?[]:all.filter(t=>status(t,sel).skip);
  if(off.length){v.append(el("h2",null,"Non valable"));off.forEach(t=>{const c=el("div","sum");c.append(el("b",null,t.name),el("div","mut",status(t,sel).why||"Sans raison"));v.append(c)})}
  const go=btn("Cocher mes tâches",null,"go");
  go.onclick=()=>{view="today";document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));render();scrollTo(0,0)};v.append(go);
@@ -150,7 +164,7 @@ function tile(t){const s=status(t,sel),w=el("div","cell"),b=btn("",()=>toggle(t,
 function renderToday(v){
  dateBar(v);
  for(const [title,list] of groups(tasks())){const [done,n]=count(list,sel);
-  const h=el("h2");h.append(el("span",null,title),el("span","mut",done===n?"Tout est fait":""));
+  const h=el("h2");h.append(el("span",null,title),el("span","mut",n===0?"Non valable":done===n?"Tout est fait":""));
   const bar=el("div","bar"),i=el("i");i.style.width=(n?100*done/n:100)+"%";bar.append(i);v.append(h,bar);
   if(title==="Dimanche"){const g=el("div","tiles"+(sel.getDay()===0?" now":""));list.forEach(t=>g.append(tile(t)));v.append(g)}
   else list.forEach(t=>v.append(row(t)));
@@ -163,9 +177,49 @@ function renderYear(v){
  v.append(g,el("h2",null,"Par objectif, à ce jour"));
  for(const t of tasks()){let text;
   if(GAP[t.freq]){const n=Object.keys(log).filter(k=>k.startsWith(t.id+"|D")&&log[k]===true).length;text=n+" fois"}
-  else{const seen=new Set();let done=0,total=0;for(let d=START;d<=today();d=add(d,1)){const k=key(t.freq,d);if(!seen.has(k)){seen.add(k);const s=status(t,d);if(s.skip)continue;total++;if(s.done)done++}}text=done+" / "+total}
+  else{const seen=new Map();let done=0,total=0;for(let d=START;d<=today();d=add(d,1))seen.set(key(t.freq,d),d);for(const d of seen.values()){const s=status(t,d);if(s.skip)continue;total++;if(s.done)done++}text=done+" / "+total}
   const r=el("div","row"),tx=el("div","tx");tx.append(el("div",null,t.name),el("div","mut",FREQ[t.freq]));r.append(tx,el("b",null,text));v.append(r)}
 }
+const MES=[["w","Poids","kg"],["f","Tour de fesses","cm"],["t","Tour de taille","cm"],["p","Tour de pecs","cm"],["e","Tour d'épaules","cm"]];
+const mesures=()=>Object.keys(log).filter(k=>k.startsWith("mes|")&&log[k]).map(k=>({date:k.slice(4),...log[k]})).sort((a,b)=>a.date<b.date?-1:1);
+const lastDay=d=>new Date(d.getFullYear(),d.getMonth()+1,0,12);
+function openMesure(date){
+ closeMesure();const o=el("div","overlay"),f=el("form");f.setAttribute("role","dialog");f.setAttribute("aria-label","Bilan poids et mesures");
+ const day=el("input");day.type="date";day.min="2027-01-01";day.max="2027-12-31";day.value=iso(date);
+ const dl=el("label",null,"Date");dl.append(day);f.append(el("b",null,"Bilan poids et mesures"),dl);
+ const ins={};for(const [k,n,u] of MES){const l=el("label",null,n+" ("+u+")"),i=el("input");i.type="text";i.inputMode="decimal";l.append(i);f.append(l);ins[k]=i}
+ const fill=()=>{const v=log["mes|"+day.value]||{};for(const k in ins)ins[k].value=v[k]??""};fill();day.onchange=fill;
+ const msg=el("div","mut late");f.append(msg,el("button","go","Enregistrer"),btn("Plus tard",closeMesure));
+ if(log["mes|"+day.value])f.append(btn("Supprimer cette mesure",()=>{const k="mes|"+day.value;log[k]=false;closeMesure();save("mesures",{[k]:false});render()},"mini"));
+ f.onsubmit=e=>{e.preventDefault();const v={};for(const k in ins){const x=ins[k].value.trim().replace(",",".");if(!x)continue;const n=Number(x);if(!(n>0&&n<400)){msg.textContent="Vérifie les valeurs : uniquement des nombres.";return}v[k]=n}
+  if(!day.value||!Object.keys(v).length){msg.textContent="Entre au moins une valeur.";return}
+  const key="mes|"+day.value;log[key]=v;closeMesure();save("mesures",{[key]:v});render()};
+ o.append(f);document.body.append(o);
+}
+function closeMesure(){const o=$(".overlay");if(o)o.remove()}
+function chart(data,k,name,unit){
+ const pts=data.filter(d=>d[k]!=null),c=el("div","sum");c.append(el("b",null,name+" ("+unit+")"));
+ if(!pts.length){c.append(el("div","mut","Aucune valeur pour l'instant."));return c}
+ const nb=x=>x.toLocaleString("fr-CH",{maximumFractionDigits:1}), first=pts[0], last=pts[pts.length-1], diff=Math.round((last[k]-first[k])*10)/10;
+ const out=el("div","mut",nb(last[k])+" "+unit+" le "+fmt(parse(last.date))+(pts.length>1?" · "+(diff>0?"+":"")+nb(diff)+" depuis le début":""));c.append(out);
+ let lo=Math.min(...pts.map(p=>p[k])),hi=Math.max(...pts.map(p=>p[k]));const pad2=(hi-lo)*.15||1;lo-=pad2;hi+=pad2;
+ const t0=parse(first.date),span=Math.max(1,(parse(last.date)-t0)/864e5),X=p=>pts.length===1?180:44+((parse(p.date)-t0)/864e5)/span*300,Y=v=>110-(v-lo)/(hi-lo)*96;
+ const NS="http://www.w3.org/2000/svg",s=document.createElementNS(NS,"svg");s.setAttribute("viewBox","0 0 360 136");s.setAttribute("role","img");s.setAttribute("aria-label","Évolution : "+name);
+ const add_=(tag,a,text)=>{const e=document.createElementNS(NS,tag);for(const n in a)e.setAttribute(n,a[n]);if(text)e.textContent=text;s.append(e);return e};
+ for(const v of [lo+pad2,hi-pad2].filter((v,i,a)=>a.indexOf(v)===i)){add_("line",{x1:40,x2:350,y1:Y(v),y2:Y(v),class:"grid"});add_("text",{x:34,y:Y(v)+4,"text-anchor":"end"},nb(v))}
+ add_("text",{x:pts.length===1?180:44,y:130,"text-anchor":pts.length===1?"middle":"start"},fmt(t0));
+ if(pts.length>1){add_("text",{x:344,y:130,"text-anchor":"end"},fmt(parse(last.date)));add_("polyline",{points:pts.map(p=>X(p)+","+Y(p[k])).join(" "),class:"line"})}
+ for(const p of pts){add_("circle",{cx:X(p),cy:Y(p[k]),r:4.5,class:"dot"});const hit=add_("circle",{cx:X(p),cy:Y(p[k]),r:16,fill:"transparent"});
+  hit.onclick=hit.onpointerenter=()=>out.textContent=nb(p[k])+" "+unit+" le "+fmt(parse(p.date))}
+ c.append(s);return c}
+function renderMes(v){
+ const data=mesures();v.append(el("h2",null,"Progression"));
+ v.append(btn("Ajouter une mesure",()=>openMesure(today()),"go"));
+ for(const [k,n,u] of MES)v.append(chart(data,k,n,u));
+ if(data.length){v.append(el("h2",null,"Historique"));for(const d of [...data].reverse()){const r=el("div","row"),tx=el("div","tx");tx.append(el("div",null,fmt(parse(d.date))),el("div","mut",MES.filter(m=>d[m[0]]!=null).map(m=>m[1].replace("Tour d","T. d")+" "+d[m[0]]+" "+m[2]).join(" · ")));r.append(tx,btn("Modifier",()=>openMesure(parse(d.date)),"mini"));v.append(r)}}
+}
+let asked="";
+function askMonthEnd(){const t=today(),k=iso(t);if(asked===k||t.getDate()!==lastDay(t).getDate())return;asked=k;const p=tasks().find(x=>x.id==="poids");if(p&&!closed(p,t))openMesure(t)}
 function renderEdit(v){
  const t=editing&&tasks().find(x=>x.id===editing);
  v.append(el("h2",null,t?"Modifier la tâche":"Ajouter une tâche"));
@@ -187,7 +241,7 @@ function renderEdit(v){
   r.append(tx,btn("Modifier",()=>{editing=x.id;render();scrollTo(0,0)}),del);v.append(r)}
 }
 function put(t){custom[t.id]=t;editing=null;save("task-"+t.id,{...t,deleted:!!t.deleted,kind:"task"});render()}
-function render(){migrate();const v=$("#view");if(view==="edit"&&v.contains(document.activeElement)&&document.activeElement.matches("input,select"))return;v.textContent="";({home:renderHome,today:renderToday,year:renderYear,edit:renderEdit})[view](v)}
+function render(){migrate();setTimeout(askMonthEnd);const v=$("#view");if(view==="edit"&&v.contains(document.activeElement)&&document.activeElement.matches("input,select"))return;v.textContent="";({home:renderHome,today:renderToday,mes:renderMes,year:renderYear,edit:renderEdit})[view](v)}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{view=b.dataset.v;editing=null;sel=today();document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));document.activeElement.blur();render();scrollTo(0,0)});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&iso(today())!==last){last=iso(today());sel=today();render()}});
 
