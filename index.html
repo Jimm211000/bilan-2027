@@ -32,6 +32,7 @@ form{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);bo
 .date{position:relative;font-weight:700;text-align:center}.date input{position:absolute;inset:0;width:100%;opacity:0}
 .sum{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}.sum ul{margin:6px 0 0;padding-left:20px}.go{width:100%;margin-top:6px;background:var(--acc);color:var(--bg);font-weight:700;border:0;padding:12px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{display:grid;gap:6px;justify-items:center;align-content:center;padding:14px 8px;min-height:104px;border-radius:16px}.tiles.now .tile{border-color:var(--acc)}.tile .ico{font-size:32px}.tile.done{background:var(--soft);border-color:var(--streak)}.tile.done .ico{color:var(--streak)}
+.row{flex-wrap:wrap}.side{display:grid;gap:6px;justify-items:end}.mini{font-size:12px;padding:5px 8px;color:var(--mut)}.row.skip{opacity:.75}.why{width:100%;display:grid;grid-template-columns:1fr auto auto;gap:6px;padding:8px}.why input{grid-column:1/-1}.why .mut{grid-column:1/-1}.due{color:var(--streak)}.late{color:#ff8f7a}.cell{display:grid;gap:6px;align-content:start}.tile.skip{opacity:.7}
 </style>
 <main>
 <div class="top"><div><h1>Bilan 2027</h1><div class="mut" id="sync">Chargement…</div></div></div>
@@ -56,8 +57,24 @@ function key(f,d){const y=d.getFullYear(),m=d.getMonth();
  return f==="d"?iso(d):f==="w"?"W"+iso(monday(d)):f==="3w"?"T"+Math.floor(days(d)/21):f==="2m"?y+"B"+Math.floor(m/2):f==="3m"?y+"Q"+Math.floor(m/3):f==="6m"?y+"S"+Math.floor(m/6):"Y"+y}
 let custom={}, log={}, sel=today(), view="home", col=null, editing=null, last=iso(today());
 const tasks=()=>{const all={};DEF.forEach(t=>all[t.id]=t);Object.assign(all,custom);return Object.values(all).filter(t=>!t.deleted).sort((a,b)=>a.order-b.order)};
-const val=(t,d)=>log[t.id+"|"+key(t.freq,d)];
+const GAP={"3w":[0,21],"2m":[2,0],"3m":[3,0],"6m":[6,0],y:[12,0]};
+const parse=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d,12)};
+function nextDue(f,d){const [m,n]=GAP[f];if(n)return add(d,n);const t=new Date(d.getFullYear(),d.getMonth()+m,1,12);t.setDate(Math.min(d.getDate(),new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));return t}
+const isSkip=v=>!!v&&typeof v==="object";
+function status(t,d){
+ if(!GAP[t.freq]){const k=t.id+"|"+key(t.freq,d),v=log[k];return {k,v,done:v===true||v==="r",skip:isSkip(v),why:isSkip(v)?v.x:""}}
+ const pre=t.id+"|D";let last="";for(const k in log)if(log[k]&&k.startsWith(pre)){const day=k.slice(pre.length);if(day<=iso(d)&&day>last)last=day}
+ if(!last)return {k:pre+iso(d),done:false,skip:false};
+ const v=log[pre+last], skip=isSkip(v), due=skip?add(parse(last),7):nextDue(t.freq,parse(last)), left=Math.round((due-d)/864e5), active=left>0;
+ return {k:active?pre+last:pre+iso(d),v:active?v:false,done:active&&!skip,skip:active&&skip,why:active&&skip?v.x:"",due,left}
+}
+const val=(t,d)=>status(t,d).done, closed=(t,d)=>{const s=status(t,d);return s.done||s.skip};
+const fmt=d=>d.toLocaleDateString("fr-CH",{day:"numeric",month:"long",year:d.getFullYear()===2027?undefined:"numeric"});
+const jours=n=>n+(n>1?" jours":" jour");
+function dueText(t){if(!GAP[t.freq])return "";const s=status(t,sel);if(!s.due)return "Pas encore fait";
+ return s.left>0?"Échéance dans "+jours(s.left)+" ("+fmt(s.due)+")":s.left===0?"Échéance aujourd'hui":"En retard de "+jours(-s.left)}
 const rests=d=>{let n=0;for(let i=0;i<7;i++)if(log["sport|"+iso(add(monday(d),i))]==="r")n++;return n};
+const count=(list,d)=>{const l=list.filter(t=>!status(t,d).skip);return [l.filter(t=>val(t,d)).length,l.length]};
 
 const chains={};
 function save(docId,patch){
@@ -66,53 +83,75 @@ function save(docId,patch){
  chains[docId]=(chains[docId]||Promise.resolve()).then(async()=>{const r=col.doc(docId);const s=await r.get();s.exists?await r.update(patch):await r.set(patch)})
  .catch(()=>{$("#sync").textContent="Non enregistré en ligne, réessaie plus tard"});
 }
-function toggle(t,v){const k=t.id+"|"+key(t.freq,sel), nv=log[k]===v?false:v;log[k]=nv;save("log-"+t.id,{[k]:nv});render()}
+function put1(t,k,v){log[k]=v;save("log-"+t.id,{[k]:v});render()}
+function toggle(t,v){const s=status(t,sel);put1(t,s.k,s.v===v||s.skip?false:v)}
+let skipping=null;
+// Anciennes coches par période : converties en coches datées
+function migrate(){let n=0;for(const t of tasks())if(GAP[t.freq])for(const k in log){const [id,p]=k.split("|");if(id===t.id&&p[0]!=="D"&&log[k]===true){log[id+"|D2027-01-01"]=true;delete log[k];n++}}
+ if(n)try{localStorage.setItem("bilan27",JSON.stringify({custom,log}))}catch(e){}}
 
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function btn(text,fn,cls){const b=el("button",cls,text);b.type="button";b.onclick=fn;return b}
-function row(t){const v=val(t,sel), r=el("div","row"+(v?" done":""));
- const c=btn(v==="r"?"R":v?"✓":"",()=>toggle(t,true),"chk");c.setAttribute("aria-label",t.name);
- if(v==="r")c.onclick=()=>toggle(t,"r");
+function skipButton(t,s){return s.skip?btn("Annuler",()=>put1(t,s.k,false),"mini"):btn("Non valable",()=>{skipping=t.id;render();const i=$(".why input");if(i)i.focus()},"mini")}
+function whyForm(t){const f=el("form","why"),i=el("input");i.placeholder="Raison (ex. magasin fermé)";i.setAttribute("aria-label","Raison");i.maxLength=120;
+ f.append(i,el("button",null,"Valider"),btn("Annuler",()=>{skipping=null;render()}));
+ if(GAP[t.freq])f.append(el("div","mut","L'échéance sera reportée d'une semaine."));
+ f.onsubmit=e=>{e.preventDefault();const s=status(t,sel);skipping=null;i.blur();put1(t,s.k,{x:i.value.trim()})};return f}
+const skipText=s=>"Non valable"+(s.why?" : "+s.why:"");
+function row(t){const s=status(t,sel), r=el("div","row"+(s.done?" done":s.skip?" skip":""));
+ const c=btn(s.v==="r"?"R":s.done?"✓":s.skip?"–":"",()=>toggle(t,s.v==="r"?"r":true),"chk");c.setAttribute("aria-label",t.name);
  const tx=el("div","tx");tx.append(el("div","nm",t.name));
  const note=[t.id==="liste"?"Une fois cochée, valable toute la semaine":t.note,t.freq==="w"&&t.day!==""&&t.id!=="liste"?(t.day==="6"?"Le samedi":t.day==="0"?"Le dimanche":""):""].filter(Boolean).join(" · ");
- if(note)tx.append(el("div","mut",note));r.append(c,tx);
- if(t.id==="sport"&&!v&&rests(sel)<2)r.append(btn("Jour de repos",()=>toggle(t,"r")));
+ if(note)tx.append(el("div","mut",note));
+ if(GAP[t.freq])tx.append(el("div",s.left<0?"mut late":"mut due",dueText(t)));
+ if(s.skip)tx.append(el("div","mut",skipText(s)));
+ r.append(c,tx);
+ const side=el("div","side");
+ if(t.id==="sport"&&!s.done&&!s.skip&&rests(sel)<2)side.append(btn("Jour de repos",()=>toggle(t,"r"),"mini"));
+ if(!s.done)side.append(skipButton(t,s));
+ r.append(side);if(skipping===t.id)r.append(whyForm(t));
  return r}
 function yearStats(from,to){let done=0,total=0;const end=to>today()?today():to;
- for(const t of tasks()){const seen=new Set();for(let d=from;d<=end;d=add(d,1)){const k=key(t.freq,d);if(seen.has(k))continue;seen.add(k);total++;if(log[t.id+"|"+k])done++}}
+ for(const t of tasks()){if(GAP[t.freq]){const s=status(t,end);if(!s.skip){total++;if(s.done)done++}continue}
+  const seen=new Set();for(let d=from;d<=end;d=add(d,1)){const k=key(t.freq,d);if(seen.has(k))continue;seen.add(k);const s=status(t,d);if(s.skip)continue;total++;if(s.done)done++}}
  return total?Math.round(100*done/total):0}
-function streak(){const daily=tasks().filter(t=>t.freq==="d");if(!daily.length)return 0;const full=d=>daily.every(t=>val(t,d));
+function streak(){const daily=tasks().filter(t=>t.freq==="d");if(!daily.length)return 0;const full=d=>daily.every(t=>closed(t,d))&&daily.some(t=>val(t,d));
  let d=today(),n=0;if(!full(d))d=add(d,-1);while(d>=START&&full(d)){n++;d=add(d,-1)}return n}
 
 function dateBar(v){
  const nav=el("div","top");nav.style.marginTop="12px";
- const p=btn("‹",()=>{sel=add(sel,-1);render()}), n=btn("›",()=>{sel=add(sel,1);render()});p.disabled=sel<=START;n.disabled=sel>=END;p.setAttribute("aria-label","Jour précédent");n.setAttribute("aria-label","Jour suivant");
+ const p=btn("‹",()=>{sel=add(sel,-1);skipping=null;render()}), n=btn("›",()=>{sel=add(sel,1);skipping=null;render()});p.disabled=sel<=START;n.disabled=sel>=END;p.setAttribute("aria-label","Jour précédent");n.setAttribute("aria-label","Jour suivant");
  const lab=el("label","date",sel.toLocaleDateString("fr-CH",{weekday:"long",day:"numeric",month:"long"})), inp=el("input");
  inp.type="date";inp.min="2027-01-01";inp.max="2027-12-31";inp.value=iso(sel);inp.setAttribute("aria-label","Choisir une date");
- inp.onchange=()=>{if(inp.value){const [y,m,d]=inp.value.split("-").map(Number);sel=new Date(y,m-1,d,12);inp.blur();render()}};
+ inp.onchange=()=>{if(inp.value){sel=parse(inp.value);skipping=null;inp.blur();render()}};
  lab.append(inp);nav.append(p,lab,n);v.append(nav);
 }
 const dailyList=all=>{const d=all.filter(t=>t.freq==="d"), l=all.find(t=>t.id==="liste");if(l){const i=d.findIndex(t=>t.id==="pm");d.splice(i<0?d.length:i,0,l)}return d};
 const groups=all=>[["Chaque jour",dailyList(all)],["Dimanche",all.filter(t=>t.freq==="w"&&t.day==="0"&&t.id!=="liste")],["Cette semaine",all.filter(t=>t.freq==="w"&&t.day!=="0"&&t.id!=="liste")],...Object.keys(FREQ).filter(f=>f!=="d"&&f!=="w").map(f=>[FREQ[f],all.filter(t=>t.freq===f)])].filter(g=>g[1].length);
 function renderHome(v){
- dateBar(v);const all=tasks(), daily=all.filter(t=>t.freq==="d"), dn=daily.filter(t=>val(t,sel)).length;
- const st=el("div","stats");[[daily.length?Math.round(100*dn/daily.length)+"%":"–","du jour"],[streak(),"jours de suite"],[yearStats(START,END)+"%","de 2027 à ce jour"]].forEach(([a,b])=>{const s=el("div",b==="jours de suite"?"stat streak":"stat");s.append(el("b",null,a),el("span","mut",b));st.append(s)});v.append(st);
- const rg=el("div","rings");for(const f in FREQ){const l=all.filter(t=>t.freq===f);if(!l.length)continue;const k=l.filter(t=>val(t,sel)).length,pc=Math.round(100*k/l.length),c=el("div","ring"),o=el("div");o.style.background=`conic-gradient(var(--acc) ${pc}%, var(--line) 0)`;o.append(el("b",null,k+"/"+l.length));c.append(o,el("span",null,SHORT[f]));rg.append(c)}v.append(rg);
+ dateBar(v);const all=tasks(), [dn,dt]=count(all.filter(t=>t.freq==="d"),sel);
+ const st=el("div","stats");[[dt?Math.round(100*dn/dt)+"%":"–","du jour"],[streak(),"jours de suite"],[yearStats(START,END)+"%","de 2027 à ce jour"]].forEach(([a,b])=>{const s=el("div",b==="jours de suite"?"stat streak":"stat");s.append(el("b",null,a),el("span","mut",b));st.append(s)});v.append(st);
+ const rg=el("div","rings");for(const f in FREQ){const l=all.filter(t=>t.freq===f);if(!l.length)continue;const [k,n]=count(l,sel),pc=n?Math.round(100*k/n):100,c=el("div","ring"),o=el("div");o.style.background=`conic-gradient(var(--acc) ${pc}%, var(--line) 0)`;o.append(el("b",null,k+"/"+n));c.append(o,el("span",null,SHORT[f]));rg.append(c)}v.append(rg);
  v.append(el("h2",null,"À faire"));let any=false;
- for(const [title,list] of groups(all)){const left=list.filter(t=>!val(t,sel));if(!left.length)continue;any=true;
+ for(const [title,list] of groups(all)){const left=list.filter(t=>!closed(t,sel));if(!left.length)continue;any=true;
   const c=el("div","sum"),ul=el("ul");left.forEach(t=>ul.append(el("li",null,t.name)));c.append(el("b",null,title),ul);v.append(c)}
  if(!any)v.append(el("div","sum","Tout est fait."));
+ const dated=all.filter(t=>GAP[t.freq]&&status(t,sel).due).sort((a,b)=>status(a,sel).left-status(b,sel).left);
+ if(dated.length){v.append(el("h2",null,"Prochaines échéances"));dated.forEach(t=>{const c=el("div","sum");c.append(el("b",null,t.name),el("div",status(t,sel).left<0?"mut late":"mut due",dueText(t)));v.append(c)})}
+ const off=all.filter(t=>status(t,sel).skip);
+ if(off.length){v.append(el("h2",null,"Non valable"));off.forEach(t=>{const c=el("div","sum");c.append(el("b",null,t.name),el("div","mut",status(t,sel).why||"Sans raison"));v.append(c)})}
  const go=btn("Cocher mes tâches",null,"go");
  go.onclick=()=>{view="today";document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===view));render();scrollTo(0,0)};v.append(go);
 }
 const ICONS={draps:"🛏️",serv:"🧺",masque:"🧖",repas:"🍱",menage:"🧹"};
-function tile(t){const v=val(t,sel),b=btn("",()=>toggle(t,true),"tile"+(v?" done":""));b.setAttribute("aria-pressed",!!v);
- b.append(el("span","ico",v?"✓":ICONS[t.id]||"⭐"),el("span",null,t.name));return b}
+function tile(t){const s=status(t,sel),w=el("div","cell"),b=btn("",()=>toggle(t,true),"tile"+(s.done?" done":s.skip?" skip":""));b.setAttribute("aria-pressed",s.done);
+ b.append(el("span","ico",s.done?"✓":s.skip?"–":ICONS[t.id]||"⭐"),el("span",null,t.name));if(s.skip)b.append(el("span","mut",skipText(s)));
+ w.append(b);if(!s.done)w.append(skipButton(t,s));if(skipping===t.id)w.append(whyForm(t));return w}
 function renderToday(v){
  dateBar(v);
- for(const [title,list] of groups(tasks())){const done=list.filter(t=>val(t,sel)).length;
-  const h=el("h2");h.append(el("span",null,title),el("span","mut",done===list.length?"Tout est fait":""));
-  const bar=el("div","bar"),i=el("i");i.style.width=100*done/list.length+"%";bar.append(i);v.append(h,bar);
+ for(const [title,list] of groups(tasks())){const [done,n]=count(list,sel);
+  const h=el("h2");h.append(el("span",null,title),el("span","mut",done===n?"Tout est fait":""));
+  const bar=el("div","bar"),i=el("i");i.style.width=(n?100*done/n:100)+"%";bar.append(i);v.append(h,bar);
   if(title==="Dimanche"){const g=el("div","tiles"+(sel.getDay()===0?" now":""));list.forEach(t=>g.append(tile(t)));v.append(g)}
   else list.forEach(t=>v.append(row(t)));
   if(title==="Chaque jour")v.append(el("div","mut","Brossage des dents matin et soir : automatique, rien à cocher."))}
@@ -122,8 +161,10 @@ function renderYear(v){
  for(let m=0;m<12;m++){const a=new Date(2027,m,1,12),b=new Date(2027,m+1,0,12),c=el("div");
   c.append(el("div",null,a.toLocaleDateString("fr-CH",{month:"short"})),el("b",null,a>today()?"–":yearStats(a,b)+"%"));g.append(c)}
  v.append(g,el("h2",null,"Par objectif, à ce jour"));
- for(const t of tasks()){const seen=new Set();let done=0;for(let d=START;d<=today();d=add(d,1)){const k=key(t.freq,d);if(!seen.has(k)){seen.add(k);if(log[t.id+"|"+k])done++}}
-  const r=el("div","row"),tx=el("div","tx");tx.append(el("div",null,t.name),el("div","mut",FREQ[t.freq]));r.append(tx,el("b",null,done+" / "+seen.size));v.append(r)}
+ for(const t of tasks()){let text;
+  if(GAP[t.freq]){const n=Object.keys(log).filter(k=>k.startsWith(t.id+"|D")&&log[k]===true).length;text=n+" fois"}
+  else{const seen=new Set();let done=0,total=0;for(let d=START;d<=today();d=add(d,1)){const k=key(t.freq,d);if(!seen.has(k)){seen.add(k);const s=status(t,d);if(s.skip)continue;total++;if(s.done)done++}}text=done+" / "+total}
+  const r=el("div","row"),tx=el("div","tx");tx.append(el("div",null,t.name),el("div","mut",FREQ[t.freq]));r.append(tx,el("b",null,text));v.append(r)}
 }
 function renderEdit(v){
  const t=editing&&tasks().find(x=>x.id===editing);
@@ -146,7 +187,7 @@ function renderEdit(v){
   r.append(tx,btn("Modifier",()=>{editing=x.id;render();scrollTo(0,0)}),del);v.append(r)}
 }
 function put(t){custom[t.id]=t;editing=null;save("task-"+t.id,{...t,deleted:!!t.deleted,kind:"task"});render()}
-function render(){const v=$("#view");if(view==="edit"&&v.contains(document.activeElement)&&document.activeElement.matches("input,select"))return;v.textContent="";({home:renderHome,today:renderToday,year:renderYear,edit:renderEdit})[view](v)}
+function render(){migrate();const v=$("#view");if(view==="edit"&&v.contains(document.activeElement)&&document.activeElement.matches("input,select"))return;v.textContent="";({home:renderHome,today:renderToday,year:renderYear,edit:renderEdit})[view](v)}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{view=b.dataset.v;editing=null;sel=today();document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));document.activeElement.blur();render();scrollTo(0,0)});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&iso(today())!==last){last=iso(today());sel=today();render()}});
 
