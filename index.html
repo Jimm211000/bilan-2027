@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Bilan 2027">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Bilan 2027</title>
+<meta name="claude:search" content="Tableau de bord et liste de tâches récurrentes pour l'année 2027. On coche des habitudes quotidiennes, hebdomadaires et périodiques, on suit sa série de jours et sa progression, et on modifie la liste. Aussi appelé suivi d'habitudes ou habit tracker.">
+<style>
+:root{color-scheme:dark;--bg:#0f1522;--card:#182133;--ink:#edf0f7;--mut:#95a0b5;--line:#2a354c;--acc:#d4af5a;--soft:#2a2a2a;--streak:#5fcf95}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 14px calc(90px + env(safe-area-inset-bottom))}h1{font-size:22px;margin:0}h2{font-size:15px;margin:22px 0 8px;display:flex;justify-content:space-between}
+.mut{color:var(--mut);font-size:13px}button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.day{display:flex;gap:6px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}.stat b{display:block;font-size:24px;color:var(--acc)}.stat.streak b{color:var(--streak)}
+.rings{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.ring{text-align:center;font-size:11px;color:var(--mut)}.ring div{width:66px;height:66px;margin:0 auto 4px;border-radius:50%;display:grid;place-items:center}.ring b{width:52px;height:52px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:13px;color:var(--ink)}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:6px}
+.row .tx{flex:1;min-width:0}.row.done{background:var(--soft)}.row.done .nm{text-decoration:line-through;color:var(--mut)}
+.chk{width:36px;height:36px;border-radius:50%;border:2px solid var(--acc);background:none;padding:0;flex:none;font-weight:700}.done .chk{background:var(--acc);color:var(--card)}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin-bottom:8px}.bar i{display:block;height:100%;background:var(--acc)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}nav button{flex:1;border:0}nav button.on{background:var(--soft);color:var(--acc);font-weight:600}
+form{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}form input,form select{padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+.months{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.months div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;font-size:13px}
+</style>
+<main>
+<div class="top"><div><h1>Bilan 2027</h1><div class="mut" id="sync">Chargement…</div></div></div>
+<div id="view"></div>
+</main>
+<nav><button data-v="today" class="on">Aujourd'hui</button><button data-v="year">Année</button><button data-v="edit">Modifier</button></nav>
+<script>
+const FREQ={d:"Chaque jour",w:"Chaque semaine","3w":"Toutes les 3 semaines","2m":"Tous les 2 mois","3m":"Tous les 3 mois","6m":"Tous les 6 mois",y:"Chaque année"};
+const SHORT={d:"Jour",w:"Semaine","3w":"3 semaines","2m":"2 mois","3m":"3 mois","6m":"6 mois",y:"Année"};
+const DEF=[["am","Skincare du matin","d"],["pm","Skincare du soir","d"],["dou","Douche","d"],["lire","Lire","d"],["eau","Boire 1 à 2 L d'eau","d"],["sport","Sport","d","","2 jours de repos possibles par semaine"],["dodo","Sommeil","d","","Au lit 22h–22h30, debout 6h–6h30"],
+["liste","Préparer la liste de courses","w","6"],["courses","Faire les courses","w","6"],["draps","Changer et laver les draps","w","0"],["serv","Changer les serviettes","w","0"],["masque","Masque et gommage","w","0"],["repas","Préparer les repas de la semaine","w","0"],["menage","Ménage de la chambre","w","0"],
+["coif","Fixer un rendez-vous chez le coiffeur","3w"],["brosse","Changer la brosse à dents","2m"],["poids","Bilan poids et mesures","3m"],["obj","Point sur les objectifs","3m"],
+["tri","Trier les vêtements","6m","","Garder, jeter, racheter"],["dent","Détartrage chez le dentiste","6m"],["parf","Acheter un parfum qui me plaît","6m"],["vision","Vision board","y","","Objectifs professionnels, personnels et financiers"]]
+.map(([id,name,freq,day,note],i)=>({id,name,freq,day:day||"",note:note||"",order:i}));
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,"0"), iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
+const START=new Date(2027,0,1,12), END=new Date(2027,11,31,12), ANCHOR=new Date(2026,11,28,12);
+const today=()=>{const n=new Date(), t=new Date(n.getFullYear(),n.getMonth(),n.getDate(),12);return t<START?START:t>END?END:t};
+const days=d=>Math.round((d-ANCHOR)/864e5), monday=d=>add(d,-((d.getDay()+6)%7));
+function key(f,d){const y=d.getFullYear(),m=d.getMonth();
+ return f==="d"?iso(d):f==="w"?"W"+iso(monday(d)):f==="3w"?"T"+Math.floor(days(d)/21):f==="2m"?y+"B"+Math.floor(m/2):f==="3m"?y+"Q"+Math.floor(m/3):f==="6m"?y+"S"+Math.floor(m/6):"Y"+y}
+let custom={}, log={}, sel=today(), view="today", col=null, editing=null, last=iso(today());
+const tasks=()=>{const all={};DEF.forEach(t=>all[t.id]=t);Object.assign(all,custom);return Object.values(all).filter(t=>!t.deleted).sort((a,b)=>a.order-b.order)};
+const val=(t,d)=>log[t.id+"|"+key(t.freq,d)];
+const rests=d=>{let n=0;for(let i=0;i<7;i++)if(log["sport|"+iso(add(monday(d),i))]==="r")n++;return n};
+
+const chains={};
+function save(docId,patch){
+ try{localStorage.setItem("bilan27",JSON.stringify({custom,log}))}catch(e){}
+ if(!col)return;
+ chains[docId]=(chains[docId]||Promise.resolve()).then(async()=>{const r=col.doc(docId);const s=await r.get();s.exists?await r.update(patch):await r.set(patch)})
+ .catch(()=>{$("#sync").textContent="Non enregistré en ligne, réessaie plus tard"});
+}
+function toggle(t,v){const k=t.id+"|"+key(t.freq,sel), nv=log[k]===v?false:v;log[k]=nv;save("log-"+t.id,{[k]:nv});render()}
+
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function btn(text,fn,cls){const b=el("button",cls,text);b.type="button";b.onclick=fn;return b}
+function row(t){const v=val(t,sel), r=el("div","row"+(v?" done":""));
+ const c=btn(v==="r"?"R":v?"✓":"",()=>toggle(t,true),"chk");c.setAttribute("aria-label",t.name);
+ if(v==="r")c.onclick=()=>toggle(t,"r");
+ const tx=el("div","tx");tx.append(el("div","nm",t.name));
+ const note=[t.note,t.freq==="w"&&t.day!==""?(t.day==="6"?"Le samedi":t.day==="0"?"Le dimanche":""):""].filter(Boolean).join(" · ");
+ if(note)tx.append(el("div","mut",note));r.append(c,tx);
+ if(t.id==="sport"&&!v&&rests(sel)<2)r.append(btn("Repos",()=>toggle(t,"r")));
+ return r}
+function yearStats(from,to){let done=0,total=0;const end=to>today()?today():to;
+ for(const t of tasks()){const seen=new Set();for(let d=from;d<=end;d=add(d,1)){const k=key(t.freq,d);if(seen.has(k))continue;seen.add(k);total++;if(log[t.id+"|"+k])done++}}
+ return total?Math.round(100*done/total):0}
+function streak(){const daily=tasks().filter(t=>t.freq==="d");if(!daily.length)return 0;const full=d=>daily.every(t=>val(t,d));
+ let d=today(),n=0;if(!full(d))d=add(d,-1);while(d>=START&&full(d)){n++;d=add(d,-1)}return n}
+
+function renderToday(v){
+ const nav=el("div","top");nav.style.marginTop="12px";
+ const p=btn("‹",()=>{sel=add(sel,-1);render()}), n=btn("›",()=>{sel=add(sel,1);render()});p.disabled=sel<=START;n.disabled=sel>=today();p.setAttribute("aria-label","Jour précédent");n.setAttribute("aria-label","Jour suivant");
+ nav.append(p,el("b",null,sel.toLocaleDateString("fr-CH",{weekday:"long",day:"numeric",month:"long"})),n);v.append(nav);
+ const all=tasks(), daily=all.filter(t=>t.freq==="d"), dn=daily.filter(t=>val(t,sel)).length;
+ const st=el("div","stats");[[daily.length?Math.round(100*dn/daily.length)+"%":"–","du jour"],[streak(),"jours de suite"],[yearStats(START,END)+"%","de 2027 à ce jour"]].forEach(([a,b])=>{const s=el("div",b==="jours de suite"?"stat streak":"stat");s.append(el("b",null,a),el("span","mut",b));st.append(s)});v.append(st);
+ const rg=el("div","rings");for(const f in FREQ){const l=all.filter(t=>t.freq===f);if(!l.length)continue;const k=l.filter(t=>val(t,sel)).length,pc=Math.round(100*k/l.length),c=el("div","ring"),o=el("div");o.style.background=`conic-gradient(var(--acc) ${pc}%, var(--line) 0)`;o.append(el("b",null,k+"/"+l.length));c.append(o,el("span",null,SHORT[f]));rg.append(c)}v.append(rg);
+ for(const f in FREQ){const list=all.filter(t=>t.freq===f);if(!list.length)continue;const done=list.filter(t=>val(t,sel)).length;
+  const h=el("h2");h.append(el("span",null,FREQ[f]),el("span","mut",done===list.length?"Tout est fait":"Reste "+(list.length-done)));
+  const bar=el("div","bar"),i=el("i");i.style.width=100*done/list.length+"%";bar.append(i);v.append(h,bar);
+  list.sort((a,b)=>!!val(a,sel)-!!val(b,sel)).forEach(t=>v.append(row(t)));
+  if(f==="d")v.append(el("div","mut","Brossage des dents matin et soir : automatique, rien à cocher."))}
+}
+function renderYear(v){
+ v.append(el("h2",null,"Réussite par mois"));const g=el("div","months");
+ for(let m=0;m<12;m++){const a=new Date(2027,m,1,12),b=new Date(2027,m+1,0,12),c=el("div");
+  c.append(el("div",null,a.toLocaleDateString("fr-CH",{month:"short"})),el("b",null,a>today()?"–":yearStats(a,b)+"%"));g.append(c)}
+ v.append(g,el("h2",null,"Par objectif, à ce jour"));
+ for(const t of tasks()){const seen=new Set();let done=0;for(let d=START;d<=today();d=add(d,1)){const k=key(t.freq,d);if(!seen.has(k)){seen.add(k);if(log[t.id+"|"+k])done++}}
+  const r=el("div","row"),tx=el("div","tx");tx.append(el("div",null,t.name),el("div","mut",FREQ[t.freq]));r.append(tx,el("b",null,done+" / "+seen.size));v.append(r)}
+}
+function renderEdit(v){
+ const t=editing&&tasks().find(x=>x.id===editing);
+ v.append(el("h2",null,t?"Modifier la tâche":"Ajouter une tâche"));
+ const f=el("form"), name=el("input");name.placeholder="Nom de la tâche";name.value=t?t.name:"";name.required=true;name.setAttribute("aria-label","Nom");
+ const note=el("input");note.placeholder="Précision (facultatif)";note.value=t?t.note:"";
+ const sf=el("select");sf.setAttribute("aria-label","Rythme");for(const k in FREQ)sf.add(new Option(FREQ[k],k));sf.value=t?t.freq:"d";
+ const sd=el("select");sd.setAttribute("aria-label","Jour conseillé");[["","Aucun jour précis"],["6","Le samedi"],["0","Le dimanche"]].forEach(([a,b])=>sd.add(new Option(b,a)));sd.value=t?t.day:"";
+ const ok=el("button",null,t?"Enregistrer":"Ajouter");
+ f.append(name,note,sf,sd,ok);if(t)f.append(btn("Annuler",()=>{editing=null;render()}));
+ f.onsubmit=e=>{e.preventDefault();if(!name.value.trim())return;const id=t?t.id:"c"+Date.now().toString(36);
+  put({id,name:name.value.trim(),note:note.value.trim(),freq:sf.value,day:sd.value,order:t?t.order:Date.now()})};
+ v.append(f,el("h2",null,"Sauvegarde"));
+ const box=el("input");box.placeholder="Colle ici une sauvegarde à restaurer";box.setAttribute("aria-label","Sauvegarde");box.style.cssText="width:100%;padding:9px;margin:6px 0;border-radius:8px;border:1px solid var(--line);background:var(--card)";
+ const cp=btn("Copier ma sauvegarde",()=>{const data=JSON.stringify({custom,log});navigator.clipboard.writeText(data).then(()=>cp.textContent="Copiée, colle-la dans tes notes",()=>{box.value=data;box.select()})});
+ const rs=btn("Restaurer",()=>{try{const s=JSON.parse(box.value);if(!s.log||!s.custom)throw 0;custom=s.custom;log=s.log;localStorage.setItem("bilan27",JSON.stringify(s));box.value="";box.blur();render()}catch(e){rs.textContent="Sauvegarde non valide"}});
+ v.append(cp,box,rs,el("h2",null,"Mes tâches"));
+ for(const x of tasks()){const r=el("div","row"),tx=el("div","tx");tx.append(el("div",null,x.name),el("div","mut",FREQ[x.freq]));
+  const del=btn("Supprimer",()=>{if(del.dataset.sure)put({...x,deleted:true});else{del.dataset.sure=1;del.textContent="Confirmer ?"}});
+  r.append(tx,btn("Modifier",()=>{editing=x.id;render();scrollTo(0,0)}),del);v.append(r)}
+}
+function put(t){custom[t.id]=t;editing=null;save("task-"+t.id,{...t,deleted:!!t.deleted,kind:"task"});render()}
+function render(){const v=$("#view");if(view==="edit"&&v.contains(document.activeElement)&&document.activeElement.matches("input,select"))return;v.textContent="";({today:renderToday,year:renderYear,edit:renderEdit})[view](v)}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{view=b.dataset.v;editing=null;sel=today();document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));document.activeElement.blur();render();scrollTo(0,0)});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&iso(today())!==last){last=iso(today());sel=today();render()}});
+
+try{const s=JSON.parse(localStorage.getItem("bilan27"));if(s){custom=s.custom||{};log=s.log||{}}}catch(e){}
+render();
+(async()=>{const off=()=>$("#sync").textContent="Enregistré sur cet appareil seulement";
+ try{const db=window.claude&&await claude.use("db"), user=window.claude&&await claude.use("user");const id=user&&await user.id();
+  if(!db||!id)return off();col=db.collection("data/users/"+id);
+  col.onSnapshot(q=>{q.docs.forEach(s=>{const d={...s.data()};if(d.kind==="task"){delete d.kind;custom[d.id]=d}else Object.assign(log,d)});$("#sync").textContent="Enregistré en ligne";render()},off);
+ }catch(e){off()}})();
+</script>
+</body>
+</html>
